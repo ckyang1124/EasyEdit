@@ -25,8 +25,15 @@ COLUMNS = [
 # Generality and Audio Locality averages taken directly from the CSV.
 TABLE_COLS = [
     "Rel",
-    "T", "A", "TA", "GenAvg",
-    "Inter", "Intra", "Tgt", "Cap", "LocAvg",
+    "T",
+    "A",
+    "TA",
+    "GenAvg",
+    "Inter",
+    "Intra",
+    "Tgt",
+    "Cap",
+    "LocAvg",
     "Text",
     "Port",
     "ES",
@@ -47,6 +54,10 @@ MODELS = [
     ("Qwen2-Audio", "Qwen"),
     ("Audio Flamingo 3", "AF"),
 ]
+
+# Within each row, the lowest cell of each group (the most challenging type)
+# is highlighted. Ties are all highlighted.
+HARD_GROUPS = [["T", "A", "TA"], ["Inter", "Intra", "Tgt", "Cap"]]
 
 # (method, column) cells that are 100 by construction: shown with a dagger
 # and excluded from ranking.
@@ -93,17 +104,28 @@ def top_two(values):
     return best, second
 
 
-def format_cell(value, best, second, dagger=False):
+def hardest_cols(method_data):
+    """Columns holding the lowest value within each group, for one row."""
+    hard = set()
+    for group in HARD_GROUPS:
+        vals = {c: method_data.get(c) for c in group if method_data.get(c) is not None}
+        if vals:
+            low = min(vals.values())
+            hard |= {c for c, v in vals.items() if v == low}
+    return hard
+
+
+def format_cell(value, best, second, dagger=False, hard=False):
     if value is None:
         return "-"
     text = f"{value:.2f}"
     if dagger:
-        return f"{text}$^\\dagger$"
-    if value == best:
-        return f"\\best{{{text}}}"
-    if value == second:
-        return f"\\second{{{text}}}"
-    return text
+        text = f"{text}$^\\dagger$"
+    elif value == best:
+        text = f"\\best{{{text}}}"
+    elif value == second:
+        text = f"\\second{{{text}}}"
+    return f"\\cellcolor{{hard}}{text}" if hard else text
 
 
 def main(args):
@@ -111,15 +133,18 @@ def main(args):
         SCRIPT_DIR,
         "..",
         "csvs",
-        "single_editing_all_pre_edit_correct.csv"
-        if args.pre_edit_correctness
-        else "single_editing_all.csv",
+        (
+            "single_editing_all_pre_edit_correct.csv"
+            if args.pre_edit_correctness
+            else "single_editing_all.csv"
+        ),
     )
     data = load_data(csv_path)
 
     all_methods = [m for _, methods in GROUPS for m in methods]
 
-    print(r"% Preamble: \usepackage{booktabs,multirow}")
+    print(r"% Preamble: \usepackage{booktabs,multirow,colortbl,xcolor}")
+    print(r"\definecolor{hard}{RGB}{252,222,222}")
     print(r"\newcommand{\best}[1]{\textbf{#1}}")
     print(r"\newcommand{\second}[1]{\underline{#1}}")
     print()
@@ -130,15 +155,13 @@ def main(args):
     print(r"\begin{tabular}{llccccccccccccc}")
     print(r"\toprule")
     print(
-        r"\multirow{2}{*}{Locus} & \multirow{2}{*}{Method} & \multirow{2}{*}{Rel.} "
+        r"\multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{Rel.} "
         r"& \multicolumn{4}{c}{Generality} & \multicolumn{5}{c}{Audio Locality} "
-        r"& \multirow{2}{*}{\shortstack{Text\\Loc.}} "
-        r"& \multirow{2}{*}{Port.} & \multirow{2}{*}{ES} \\"
+        r"& \multirow{2.5}{*}{\shortstack{Text\\Loc.}} "
+        r"& \multirow{2.5}{*}{Port.} & \multirow{2.5}{*}{ES} \\"
     )
     print(r"\cmidrule(lr){4-7}\cmidrule(lr){8-12}")
-    print(
-        r" & & & T & A & TA & Avg. & Inter & Intra & Tgt & Cap & Avg. & & & \\"
-    )
+    print(r" & & & T & A & TA & Avg. & Inter & Intra & Tgt & Cap & Avg. & & & \\")
 
     for model_key, display in MODELS:
         if model_key not in data:
@@ -171,12 +194,17 @@ def main(args):
                     first = ""
 
                 cells = [first, method]
+                hard_cols = hardest_cols(model_data.get(method, {}))
                 for col in TABLE_COLS:
                     val = model_data.get(method, {}).get(col)
                     best, second = ranks[col]
                     cells.append(
                         format_cell(
-                            val, best, second, dagger=(method, col) in DAGGER_CELLS
+                            val,
+                            best,
+                            second,
+                            dagger=(method, col) in DAGGER_CELLS,
+                            hard=col in hard_cols,
                         )
                     )
                 line = " & ".join(cells) + r" \\"
@@ -185,27 +213,20 @@ def main(args):
     print(r"\bottomrule")
     print(r"\end{tabular}")
     caption = (
-        r"\caption{Single-editing results (\%, $\uparrow$)"
-        + (", only on samples with pre-edit correctness" if args.pre_edit_correctness else "")
-        + r", grouped by the component each method edits. "
-        r"Each block is one testbed LALM; compare methods within a block. "
-        r"\textbf{Rel.}: reliability. "
-        r"\textbf{Generality}: paraphrased question (T), another recording of the source concept (A), or both (TA). "
-        r"\textbf{Audio Locality}: rate of outputs unchanged from the pre-edit model on audio of other categories (Inter), "
-        r"other concepts in the same category (Intra, excluding speaker), the target concept (Tgt), "
-        r"and general auditory tasks (Cap). "
-        r"\textbf{Text Loc.}: the same rate on text-only MMLU. "
-        r"\textbf{Avg.}: average across all evaluation types and test samples in its group. "
-        r"\textbf{Port.}: portability. "
-        r"\textbf{ES}: Edit Score, the harmonic mean of Rel., Generality Avg., "
-        r"locality (unweighted mean of the four audio types and Text Loc.), and Port. "
-        r"\textbf{Bold} and \underline{underline} mark the best and second best within a block. "
-        r"$^\dagger$100 by construction, since text-only inputs bypass the connector; excluded from ranking. "
-        r"Every 95\% CI (bootstrap over editing instances) lies within $X$ points of its estimate; "
-        r"full intervals are in Table~\ref{tab:ci}.}"
+        r"\caption{Single-editing results (\%) of the editing methods on the three models"
+        + (
+            ", only on samples with pre-edit correctness"
+            if args.pre_edit_correctness
+            else ""
+        )
+        + r". Avg. indicates the average performance across all types of the corresponding metric. "
+        r"For each model and metric, the best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. "
+        r"Shaded cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair. "
+        r"$^\dagger$100 by construction, as text-only inputs bypass the connector; excluded from ranking. "
+        r"95\% confidence intervals are in Table~\ref{tab:single_main_ci}.}"
     )
     print(caption)
-    print(r"\label{tab:main}")
+    print(r"\label{tab:single_main}")
     print(r"\end{table*}")
 
 
