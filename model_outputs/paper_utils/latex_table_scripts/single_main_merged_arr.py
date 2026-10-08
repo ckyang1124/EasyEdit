@@ -210,7 +210,7 @@ def main(args):
         )
         + r". Avg. indicates the average performance across all types of the corresponding metric. "
         r"For each model and metric, the best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. "
-        r"Shaded cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair. "
+        r"\colorbox{hard}{Shaded} cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair. "
         r"95\% confidence intervals are in Table~\ref{tab:single_main_ci}.}"
     )
     print(caption)
