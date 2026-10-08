@@ -59,10 +59,6 @@ MODELS = [
 # is highlighted. Ties are all highlighted.
 HARD_GROUPS = [["T", "A", "TA"], ["Inter", "Intra", "Tgt", "Cap"]]
 
-# (method, column) cells that are 100 by construction: shown with a dagger
-# and excluded from ranking.
-DAGGER_CELLS = {("PCT", "Text")}
-
 NUM_COLS = 2 + len(TABLE_COLS)
 
 
@@ -115,13 +111,11 @@ def hardest_cols(method_data):
     return hard
 
 
-def format_cell(value, best, second, dagger=False, hard=False):
+def format_cell(value, best, second, hard=False):
     if value is None:
         return "-"
     text = f"{value:.2f}"
-    if dagger:
-        text = f"{text}$^\\dagger$"
-    elif value == best:
+    if value == best:
         text = f"\\best{{{text}}}"
     elif value == second:
         text = f"\\second{{{text}}}"
@@ -157,7 +151,7 @@ def main(args):
     print(
         r"\multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{Rel.} "
         r"& \multicolumn{4}{c}{Generality} & \multicolumn{5}{c}{Audio Locality} "
-        r"& \multirow{2.5}{*}{\shortstack{Text\\Loc.}} "
+        r"& \multirow{2.5}{*}{\shortstack[c]{Text\\Loc.}} "
         r"& \multirow{2.5}{*}{Port.} & \multirow{2.5}{*}{ES} \\"
     )
     print(r"\cmidrule(lr){4-7}\cmidrule(lr){8-12}")
@@ -171,14 +165,10 @@ def main(args):
         print(r"\midrule")
         print(rf"\multicolumn{{{NUM_COLS}}}{{l}}{{\textit{{{display}}}}} \\")
 
-        # Rank per column within this model block (dagger cells excluded).
+        # Rank per column within this model block.
         ranks = {}
         for col in TABLE_COLS:
-            vals = [
-                model_data.get(m, {}).get(col)
-                for m in all_methods
-                if (m, col) not in DAGGER_CELLS
-            ]
+            vals = [model_data.get(m, {}).get(col) for m in all_methods]
             ranks[col] = top_two(vals)
 
         for g_idx, (locus, methods) in enumerate(GROUPS):
@@ -203,7 +193,6 @@ def main(args):
                             val,
                             best,
                             second,
-                            dagger=(method, col) in DAGGER_CELLS,
                             hard=col in hard_cols,
                         )
                     )
@@ -213,7 +202,7 @@ def main(args):
     print(r"\bottomrule")
     print(r"\end{tabular}")
     caption = (
-        r"\caption{Single-editing results (\%) of the editing methods on the three models"
+        r"\caption{Performance comparison (\%) of the editing methods on the three models"
         + (
             ", only on samples with pre-edit correctness"
             if args.pre_edit_correctness
@@ -222,7 +211,6 @@ def main(args):
         + r". Avg. indicates the average performance across all types of the corresponding metric. "
         r"For each model and metric, the best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. "
         r"Shaded cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair. "
-        r"$^\dagger$100 by construction, as text-only inputs bypass the connector; excluded from ranking. "
         r"95\% confidence intervals are in Table~\ref{tab:single_main_ci}.}"
     )
     print(caption)
