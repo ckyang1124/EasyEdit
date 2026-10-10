@@ -42,7 +42,7 @@ TABLE_COLS = [
 
 # (Locus label, methods) in display order
 GROUPS = [
-    ("Backbone", ["KE", "MEND", "UnKE", "WISE", "LMT"]),
+    ("Backbone", ["LMT", "KE", "MEND", "UnKE", "WISE"]),
     ("Connector", ["PCT"]),
     ("In-context", ["I-IKE", "IE-IKE"]),
 ]
