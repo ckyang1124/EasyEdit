@@ -1,4 +1,5 @@
 import csv
+import math
 import os
 from argparse import ArgumentParser
 
@@ -61,6 +62,29 @@ HARD_GROUPS = [["T", "A", "TA"], ["Inter", "Intra", "Tgt", "Cap"]]
 
 NUM_COLS = 2 + len(TABLE_COLS)
 
+# Per-model sample sizes (n, n_intra), counted the way calculate_acc_single.py
+# does (skipped items excluded, summed over the four categories). Every metric
+# has n samples except Intra, which has fewer because Gender has no such type.
+# With pre-edit correctness, only items the pre-edit model got right are kept.
+SAMPLE_SIZES = {
+    False: {
+        "DeSTA2.5": (1200, 900),
+        "Qwen2-Audio": (1200, 900),
+        "Audio Flamingo 3": (1200, 900),
+    },
+    True: {
+        "DeSTA2.5": (904, 637),
+        "Qwen2-Audio": (984, 711),
+        "Audio Flamingo 3": (989, 754),
+    },
+}
+
+Z = 1.96  # 95% confidence
+
+# Edit Score is the harmonic mean of Rel, GenAvg, the mean of these five
+# locality types, and Port.
+ES_LOC_COLS = ["Inter", "Intra", "Tgt", "Cap", "Text"]
+
 
 def parse_float(value):
     try:
@@ -122,6 +146,81 @@ def format_cell(value, best, second, hard=False):
     return f"\\cellcolor{{hard}}{text}" if hard else text
 
 
+def sample_size(model_key, col, pre_edit):
+    n, n_intra = SAMPLE_SIZES[pre_edit][model_key]
+    if col == "Intra":
+        return n_intra
+    if col == "GenAvg":
+        return 3 * n
+    if col == "LocAvg":
+        return 3 * n + n_intra
+    return n
+
+
+def wilson_ci(value, n):
+    """95% Wilson score interval (in %) for a proportion given in %."""
+    p = min(max(value / 100.0, 0.0), 1.0)
+    denom = 1 + Z**2 / n
+    center = (p + Z**2 / (2 * n)) / denom
+    spread = (Z / denom) * math.sqrt(p * (1 - p) / n + Z**2 / (4 * n**2))
+    return (center - spread) * 100.0, (center + spread) * 100.0
+
+
+def es_ci(method_data, model_key, pre_edit):
+    """95% delta-method interval (in %) for Edit Score.
+
+    ES = 4 / (1/Rel + 1/Gen + 1/Loc + 1/Port). Each input has a binomial
+    variance p(1-p)/n (Loc is the mean of five types, so its variance is the
+    sum of their variances / 25); the inputs are treated as independent and
+    propagated with dES/dx_i = ES^2 / (4 x_i^2).
+    """
+    cols = ["Rel", "GenAvg", "Port"] + ES_LOC_COLS
+    if method_data.get("ES") is None or any(method_data.get(c) is None for c in cols):
+        return None
+    es = method_data["ES"] / 100.0
+    p = {c: method_data[c] / 100.0 for c in cols}
+
+    def var(c):
+        return p[c] * (1 - p[c]) / sample_size(model_key, c, pre_edit)
+
+    loc = sum(p[c] for c in ES_LOC_COLS) / len(ES_LOC_COLS)
+    xs = [p["Rel"], p["GenAvg"], loc, p["Port"]]
+    variances = [
+        var("Rel"),
+        var("GenAvg"),
+        sum(var(c) for c in ES_LOC_COLS) / len(ES_LOC_COLS) ** 2,
+        var("Port"),
+    ]
+    if min(xs) <= 0:
+        return None
+    se = math.sqrt(
+        sum((es**2 / (4 * x**2)) ** 2 * v for x, v in zip(xs, variances))
+    )
+    return max(0.0, es * 100 - Z * se * 100), min(100.0, es * 100 + Z * se * 100)
+
+
+def compute_ci(model_key, col, method_data, pre_edit):
+    value = method_data.get(col)
+    if value is None:
+        return None
+    if col == "ES":
+        return es_ci(method_data, model_key, pre_edit)
+    return wilson_ci(value, sample_size(model_key, col, pre_edit))
+
+
+def format_ci_cell(value, ci):
+    if value is None:
+        return "-"
+    text = f"{value:.2f}"
+    if ci is None:
+        return text
+    lower, upper = ci
+    return (
+        f"\\makecell{{{text} \\\\[-4pt] "
+        f"{{\\fontsize{{5}}{{5.5}}\\selectfont [{lower:.2f}, {upper:.2f}]}}}}"
+    )
+
+
 def main(args):
     csv_path = args.csv or os.path.join(
         SCRIPT_DIR,
@@ -137,15 +236,20 @@ def main(args):
 
     all_methods = [m for _, methods in GROUPS for m in methods]
 
-    print(r"% Preamble: \usepackage{booktabs,multirow,colortbl,xcolor}")
-    print(r"\definecolor{hard}{RGB}{252,222,222}")
-    print(r"\newcommand{\best}[1]{\textbf{#1}}")
-    print(r"\newcommand{\second}[1]{\underline{#1}}")
+    if args.ci:
+        print(r"% Preamble: \usepackage{booktabs,multirow,makecell,graphicx}")
+    else:
+        print(r"% Preamble: \usepackage{booktabs,multirow,colortbl,xcolor}")
+        print(r"\definecolor{hard}{RGB}{252,222,222}")
+        print(r"\newcommand{\best}[1]{\textbf{#1}}")
+        print(r"\newcommand{\second}[1]{\underline{#1}}")
     print()
     print(r"\begin{table*}[t]")
     print(r"\centering")
     print(r"\small")
     print(r"\setlength{\tabcolsep}{3pt}")
+    if args.ci:
+        print(r"\resizebox{\textwidth}{!}{%")
     print(r"\begin{tabular}{llccccccccccccc}")
     print(r"\toprule")
     print(
@@ -187,6 +291,15 @@ def main(args):
                 hard_cols = hardest_cols(model_data.get(method, {}))
                 for col in TABLE_COLS:
                     val = model_data.get(method, {}).get(col)
+                    if args.ci:
+                        ci = compute_ci(
+                            model_key,
+                            col,
+                            model_data.get(method, {}),
+                            args.pre_edit_correctness,
+                        )
+                        cells.append(format_ci_cell(val, ci))
+                        continue
                     best, second = ranks[col]
                     cells.append(
                         format_cell(
@@ -200,22 +313,54 @@ def main(args):
                 print(line)
 
     print(r"\bottomrule")
-    print(r"\end{tabular}")
-    caption = (
-        r"\caption{Performance comparison (\%) of the editing methods on the three models"
-        + (
-            ", only on samples with pre-edit correctness"
-            if args.pre_edit_correctness
-            else ""
-        )
-        + r". Rel., Loc., Port., and ES denote reliability, locality, portability, and Edit Score, respectively. "
+    if args.ci:
+        print(r"\end{tabular}%")
+        print(r"}")
+    else:
+        print(r"\end{tabular}")
+
+    intro = r"\caption{Performance comparison (\%) of the editing methods on the three models"
+    abbreviations = (
+        r"Rel., Loc., Port., and ES denote reliability, locality, portability, and Edit Score, respectively. "
         r"Avg. is the sample-weighted average over all types. "
-        r"For each model and metric, the best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. "
-        r"\colorbox{hard}{Shaded} cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair. "
-        r"95\% confidence intervals are in Table~\ref{tab:single_main_ci}.}"
     )
+    ci_notes = (
+        r"Each value is reported as mean across all test samples with a 95\% confidence interval shown as [lower, upper]."
+    )
+    highlight_notes = (
+        r"For each model and metric, the best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. "
+        r"\colorbox{hard}{Shaded} cells mark the lowest (most challenging) type within generality and audio locality for each model-method pair."
+    )
+    if args.pre_edit_correctness:
+        # A single table: with --ci the intervals are printed inside the cells
+        # (no highlighting); without it, the plain table.
+        label = "tab:single_pre_edit_correct"
+        caption = (
+            intro
+            + ", only considering samples with pre-edit correctness. "
+            + abbreviations
+            + (ci_notes if args.ci else highlight_notes)
+            + "}"
+        )
+    elif args.ci:
+        label = "tab:single_main_ci"
+        caption = (
+            r"\caption{Results of Table~\ref{tab:single_main} with 95\% confidence intervals. "
+            + abbreviations
+            + ci_notes
+            + "}"
+        )
+    else:
+        label = "tab:single_main"
+        caption = (
+            intro
+            + ". "
+            + abbreviations
+            + highlight_notes
+            + r" 95\% confidence intervals are in Table~\ref{tab:single_main_ci}.}"
+        )
     print(caption)
-    print(r"\label{tab:single_main}")
+    print(rf"\label{{{label}}}")
     print(r"\end{table*}")
 
 
@@ -226,5 +371,10 @@ if __name__ == "__main__":
         "--pre-edit-correctness",
         action="store_true",
         help="Use CSV with pre-edit correctness filtering",
+    )
+    parser.add_argument(
+        "--ci",
+        action="store_true",
+        help="Print the 95%% confidence interval table instead of the main table",
     )
     main(parser.parse_args())
