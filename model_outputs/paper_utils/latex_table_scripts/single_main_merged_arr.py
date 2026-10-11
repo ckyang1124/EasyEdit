@@ -239,7 +239,7 @@ def main(args):
     if args.ci:
         print(r"% Preamble: \usepackage{booktabs,multirow,makecell,graphicx}")
     else:
-        print(r"% Preamble: \usepackage{booktabs,multirow,colortbl,xcolor}")
+        print(r"% Preamble: \usepackage{booktabs,multirow,colortbl,xcolor,graphicx}")
         print(r"\definecolor{hard}{RGB}{252,222,222}")
         print(r"\newcommand{\best}[1]{\textbf{#1}}")
         print(r"\newcommand{\second}[1]{\underline{#1}}")
@@ -248,15 +248,14 @@ def main(args):
     print(r"\centering")
     print(r"\small")
     print(r"\setlength{\tabcolsep}{3pt}")
-    if args.ci:
-        print(r"\resizebox{\textwidth}{!}{%")
+    print(r"\resizebox{\textwidth}{!}{%")
     print(r"\begin{tabular}{llccccccccccccc}")
     print(r"\toprule")
     print(
-        r"\multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{Rel.} "
+        r"\multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{\footnotesize Reliability} "
         r"& \multicolumn{4}{c}{Generality} & \multicolumn{5}{c}{Audio Locality} "
-        r"& \multirow{2.5}{*}{\shortstack[c]{Text\\Loc.}} "
-        r"& \multirow{2.5}{*}{Port.} & \multirow{2.5}{*}{ES} \\"
+        r"& \multirow{2.5}{*}{\shortstack[c]{\footnotesize Text\\Locality}} "
+        r"& \multirow{2.5}{*}{\footnotesize Portability} & \multirow{2.5}{*}{\shortstack[c]{\footnotesize Edit\\Score}} \\"
     )
     print(r"\cmidrule(lr){4-7}\cmidrule(lr){8-12}")
     print(r" & & & T & A & TA & Avg. & Inter & Intra & Tgt & Cap & Avg. & & & \\")
@@ -313,15 +312,11 @@ def main(args):
                 print(line)
 
     print(r"\bottomrule")
-    if args.ci:
-        print(r"\end{tabular}%")
-        print(r"}")
-    else:
-        print(r"\end{tabular}")
+    print(r"\end{tabular}%")
+    print(r"}")
 
     intro = r"\caption{Performance comparison (\%) of the editing methods on the three models"
     abbreviations = (
-        r"Rel., Loc., Port., and ES denote reliability, locality, portability, and Edit Score, respectively. "
         r"Avg. is the sample-weighted average over all types. "
     )
     ci_notes = (
