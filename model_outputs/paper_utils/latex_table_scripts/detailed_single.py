@@ -2,6 +2,8 @@ import sys
 import pandas as pd
 import os
 
+from single_main_merged_arr import GROUPS, METHOD_ALIASES, MODELS
+
 
 def format_value(val):
     if pd.isna(val) or val == "":
@@ -22,7 +24,12 @@ def main():
         print("Usage: python detailed_single.py <model_name>")
         sys.exit(1)
 
-    model_name = sys.argv[1]
+    # Accept either the CSV name or the short display name, case-insensitively
+    model_lookup = {}
+    for csv_name, display in MODELS:
+        model_lookup[csv_name.lower()] = csv_name
+        model_lookup[display.lower()] = csv_name
+    model_name = model_lookup.get(sys.argv[1].strip().lower(), sys.argv[1])
 
     # Path to CSV
     # Assuming script is in EasyEdit/model_outputs/paper_utils/latex_table_scripts/
@@ -59,39 +66,31 @@ def main():
         print(f"No data found for model '{model_name}'")
         sys.exit(1)
 
-    # Define the methods order and attributes order as per template
-    methods_order = [
-        "FT (LLM)",
-        "FT (Audio)",
-        "KE",
-        "MEND",
-        "UnKE",
-        "I-IKE",
-        "IE-IKE",
-        "WISE",
-    ]
-
+    # Attributes in CSV order, with the name shown in the table
     attributes_order = ["ALL", "Animal", "Emotion", "Gender", "Language"]
+    attribute_labels = {
+        "ALL": "All",
+        "Animal": "Bioacoustic",
+        "Emotion": "Paralinguistic",
+        "Gender": "Speaker Characteristics",
+        "Language": "Linguistic",
+    }
 
-    # Mapping of method name in CSV to Latex display name if special
-    # But for lookup we use the CSV name.
+    # CSV column index (0-based) for each table column, in display order:
+    # Rel, Gen (T, A, TA, Avg), Audio Loc (Inter, Intra, Tgt, Cap, Avg),
+    # Text Loc, Port, Edit Score
+    value_cols = [3, 5, 6, 7, 4, 9, 10, 11, 12, 8, 13, 14, 15]
+    num_cols = 3 + len(value_cols)
 
     # Create a dictionary for quick lookup:  (method, attribute) -> [values...]
-    # Values are columns 3 to 14 (inclusive indices, 0-based)
-    # 3: Rel
-    # 4-7: Gen (Avg, T1, T2, T3)
-    # 8-12: Audio Loc (Avg, T1, T2, T3, T4)
-    # 13: Text Loc
-    # 14: Port
-
     lookup = {}
     for _, row in model_data.iterrows():
-        method = str(row[1]).strip()
+        method = METHOD_ALIASES.get(str(row[1]).strip(), str(row[1]).strip())
         attr = str(row[2]).strip()
 
         # Extract values
         vals = []
-        for idx in range(3, 15):
+        for idx in value_cols:
             val = row[idx]
 
             # Special handling for Gender Audio Loc Type 2 (Column 10)
@@ -104,80 +103,71 @@ def main():
 
     # Header of Latex Table
     # Identify label name
-    clean_name = model_name.lower().replace(" ", "").replace(".", "").replace("-", "")
-
-    print(r"\begin{table}[ht!]")
-    print()
-    print(
-        r"\caption{Detailed results of the four metrics of each auditory attribute across different editing methods on "
-        + model_name
-        + r"-Audio under single editing. Attr. denotes auditory attributes, and Port. denotes portability. For generality and audio locality, Avg. indicates the average performance across all types of the corresponding metric. (\%)}"
+    label_names = {
+        "DeSTA2.5": "desta25",
+        "Qwen2-Audio": "qwen2",
+        "Audio Flamingo 3": "af3",
+    }
+    clean_name = label_names.get(
+        model_name, model_name.lower().replace(" ", "").replace(".", "").replace("-", "")
     )
-    print(r"\label{tab:" + clean_name + r"-main}")
+
+    print(r"\begin{table*}[th]")
     print(r"\setlength{\tabcolsep}{3pt}")
     print(r"\centering")
-    print(r"\resizebox{\textwidth}{!}{")
-    print(r"    \begin{tabular}{cc|c|cccc|ccccc|c|c}")
+    print(r"\resizebox{\textwidth}{!}{%")
+    print(r"    \begin{tabular}{lll" + "c" * len(value_cols) + "}")
     print(r"    \toprule")
     print(
-        r"    \multirow{2.4}{*}{\textbf{Method}} & \multirow{2.4}{*}{\textbf{Attr.}} & \multirow{2.4}{*}{\textbf{Reliability}} & \multicolumn{4}{c|}{\textbf{Generality}} & \multicolumn{5}{c|}{\textbf{Audio Locality}} & \multirow{2.4}{*}{\textbf{\makecell[c]{Text\\Locality}}} & \multirow{2.4}{*}{\textbf{Port.}} \\ [3pt]"
+        r"    \multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{Category} "
+        r"& \multirow{2.5}{*}{\footnotesize Reliability} "
+        r"& \multicolumn{4}{c}{Generality} & \multicolumn{5}{c}{Audio Locality} "
+        r"& \multirow{2.5}{*}{\shortstack[c]{\footnotesize Text\\Locality}} "
+        r"& \multirow{2.5}{*}{\footnotesize Portability} "
+        r"& \multirow{2.5}{*}{\shortstack[c]{\footnotesize Edit\\Score}} \\"
     )
-    print(r"    % \cmidrule(lr){4-7} \cmidrule(lr){8-12}")
-    print(
-        r"    &  &  & Avg. & Type 1 & Type 2 & Type 3 & Avg. & Type 1 & Type 2 & Type 3 & Type 4 &  &  \\ "
-    )
+    print(r"    \cmidrule(lr){5-8}\cmidrule(lr){9-13}")
+    print(r"     & & & & T & A & TA & Avg. & Inter & Intra & Tgt & Cap & Avg. & & & \\")
     print(r"    \midrule")
 
-    for i, method in enumerate(methods_order):
-        # Format method name for Latex
-        if method == "FT (LLM)":
-            method_latex = r"\multirow[c]{5.2}{*}{\textbf{\makecell{FT \\ (LLM)}}}"
-        elif method == "FT (Audio)":
-            method_latex = r"\multirow{5.2}{*}{\textbf{\makecell{FT \\ (Audio)}}}"
-        else:
-            method_latex = r"\multirow{5.2}{*}{\textbf{" + method + r"}}"
+    for g_idx, (locus, methods) in enumerate(GROUPS):
+        if g_idx > 0:
+            print(rf"    \cmidrule(lr){{1-{num_cols}}}")
 
-        print(r"    ")
+        locus_rows = len(methods) * len(attributes_order)
+        for m_idx, method in enumerate(methods):
+            if m_idx > 0:
+                print(rf"    \cmidrule(lr){{2-{num_cols}}}")
 
-        is_first_attr = True
-        for attr in attributes_order:
-            key = (method, attr)
+            for a_idx, attr in enumerate(attributes_order):
+                # Default empty values if missing
+                vals = lookup.get((method, attr), [""] * len(value_cols))
 
-            # Default empty values if missing
-            vals = lookup.get(key, [""] * 12)
+                first = rf"\multirow{{{locus_rows}}}{{*}}{{{locus}}}" if m_idx == 0 and a_idx == 0 else ""
+                second = rf"\multirow{{{len(attributes_order)}}}{{*}}{{{method}}}" if a_idx == 0 else ""
 
-            # Construct row string
-            row_str = "    "
+                print(
+                    f"    {first} & {second} & {attribute_labels[attr]} & "
+                    + " & ".join(vals)
+                    + r" \\"
+                )
 
-            # First column: Method (only on first attribute)
-            if is_first_attr:
-                row_str += method_latex
-                is_first_attr = False
-
-            row_str += f" & {attr} & " + " & ".join(vals) + r" \\"
-
-            if attr == "Language":
-                row_str += r""
-            else:
-                row_str += r""
-
-            print(row_str)
-
-            # Add cmidrule after the ALL row
-            if attr == "ALL":
-                print(r"    \cmidrule(lr){2-14} ")
-            # Optional comments can be added here if needed to strictly match user style
-
-        if i < len(methods_order) - 1:
-            print(r"    \midrule")
+                # Separate the "all" row from the per-attribute rows
+                if attr == "ALL":
+                    print(rf"    \cmidrule(lr){{3-{num_cols}}}")
 
     print(r"    \bottomrule")
-    print()
-    print()
-    print(r"    ")
-    print(r"    \end{tabular}")
+    print(r"    \end{tabular}%")
     print(r"}")
-    print(r"\end{table}")
+    print(
+        r"\caption{Detailed results (\%) of each editing method on "
+        + dict(MODELS).get(model_name, model_name)
+        + r" under single editing, broken down by concept category. "
+        r"For generality and audio locality, Avg.\ denotes the average across all types of the corresponding metric. "
+        r"Intra-Loc.\ is not applicable (--) to Speaker Characteristics, which contains only two concepts.}"
+    )
+    print(r"\label{tab:" + clean_name + r"-main}")
+    print(r"\end{table*}")
 
 
 if __name__ == "__main__":
