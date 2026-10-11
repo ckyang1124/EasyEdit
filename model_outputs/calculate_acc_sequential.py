@@ -53,7 +53,37 @@ def calculate_accuracy(input_file: str):
                 # print(f"Warning: Reliability evaluation has empty new output for input file {input_file}, the {j}-th post-edit of the {i}-th edit\n")
             else:
                 acc_by_gap[gap]["rel"]["total"] += 1
-                if rel_eval["evaluations"][0]["correct"]:
+
+                model_response = (
+                    rel_eval["evaluations"][0]["model_response"].strip().lower()
+                )
+                ground_truth = (
+                    rel_eval["evaluations"][0]["ground_truth"].strip().lower()
+                )
+                question = rel_eval["evaluations"][0]["question"].strip().lower()
+                if model_response in ["a", "b", "c", "d"]:
+                    all_options = (
+                        question.lower().split("\n\noptions:")[-1].strip().split("\n")
+                    )
+                    assert len(all_options) in [
+                        4,
+                        2,
+                    ], f"Unexpected number of options in question: {question}\nOptions: {all_options}"
+
+                    gt_index = (
+                        all_options.index(ground_truth)
+                        if ground_truth in all_options
+                        else None
+                    )
+                    if gt_index is None:
+                        raise ValueError(
+                            f"Ground truth '{ground_truth}' not found in options: {all_options}"
+                        )
+
+                    if model_response == chr(ord("a") + gt_index):
+                        acc_by_gap[gap]["rel"]["acc"] += 1
+
+                elif rel_eval["evaluations"][0]["correct"]:
                     # if "efk" in input_file.lower() and gap == 4:
                     #     print(
                     #         f"Debug: Reliability evaluation for input file {input_file}, the {j}-th post-edit of the {i}-th edit (gap = {i - j})"
@@ -65,6 +95,7 @@ def calculate_accuracy(input_file: str):
                     #         "Debug: Reliability evaluation 'matches' reason. It may be a wrong evaluation."
                     #     )
                     #     print(json.dumps(rel_eval, indent=2, ensure_ascii=False))
+
                     acc_by_gap[gap]["rel"]["acc"] += 1
 
             # Generality
@@ -79,7 +110,35 @@ def calculate_accuracy(input_file: str):
                     # print(f"Warning: Generality evaluation has empty new output for input file {input_file}, the {j}-th post-edit of the {i}-th edit\n")
                 else:
                     acc_by_gap[gap]["gen"][j]["total"] += 1
-                    if gen_eval["correct"]:
+
+                    model_response = gen_eval["model_response"].strip().lower()
+                    ground_truth = gen_eval["ground_truth"].strip().lower()
+                    question = gen_eval["question"].strip().lower()
+                    if model_response in ["a", "b", "c", "d"]:
+                        all_options = (
+                            question.lower()
+                            .split("\n\noptions:")[-1]
+                            .strip()
+                            .split("\n")
+                        )
+                        assert len(all_options) in [
+                            4,
+                            2,
+                        ], f"Unexpected number of options in question: {question}\nOptions: {all_options}"
+                        gt_index = (
+                            all_options.index(ground_truth)
+                            if ground_truth in all_options
+                            else None
+                        )
+                        if gt_index is None:
+                            raise ValueError(
+                                f"Ground truth '{ground_truth}' not found in options: {all_options}"
+                            )
+
+                        if model_response == chr(ord("a") + gt_index):
+                            acc_by_gap[gap]["gen"][j]["acc"] += 1
+
+                    elif gen_eval["correct"]:
                         # if "matches" in gen_eval["reason"].lower():
                         #     print(
                         #         "Debug: Generality evaluation 'matches' reason. It may be a wrong evaluation."
@@ -102,7 +161,34 @@ def calculate_accuracy(input_file: str):
                 # print(f"Warning: Portability evaluation has empty new output for input file {input_file}, the {j}-th post-edit of the {i}-th edit\n")
             else:
                 acc_by_gap[gap]["port"]["total"] += 1
-                if port_eval["evaluations"][0]["correct"]:
+                model_response = (
+                    port_eval["evaluations"][0]["model_response"].strip().lower()
+                )
+                ground_truth = (
+                    port_eval["evaluations"][0]["ground_truth"].strip().lower()
+                )
+                question = port_eval["evaluations"][0]["question"].strip().lower()
+                if model_response in ["a", "b", "c", "d"]:
+                    all_options = (
+                        question.lower().split("\n\noptions:")[-1].strip().split("\n")
+                    )
+                    assert len(all_options) in [
+                        4,
+                        2,
+                    ], f"Unexpected number of options in question: {question}\nOptions: {all_options}"
+                    gt_index = (
+                        all_options.index(ground_truth)
+                        if ground_truth in all_options
+                        else None
+                    )
+                    if gt_index is None:
+                        raise ValueError(
+                            f"Ground truth '{ground_truth}' not found in options: {all_options}"
+                        )
+                    if model_response == chr(ord("a") + gt_index):
+                        acc_by_gap[gap]["port"]["acc"] += 1
+
+                elif port_eval["evaluations"][0]["correct"]:
                     acc_by_gap[gap]["port"]["acc"] += 1
 
             # Locality - Audio

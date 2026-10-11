@@ -1,6 +1,7 @@
 import csv
 import sys
 import os
+import math
 
 
 def parse_float(value):
@@ -10,7 +11,17 @@ def parse_float(value):
         return None
 
 
-def format_value(value, all_values):
+def compute_ci95(value, n):
+    if value is None or n is None or n <= 0:
+        return None
+
+    # Values in CSV are percentages; convert to proportion for binomial CI.
+    p = max(0.0, min(1.0, value / 100.0))
+    se = math.sqrt((p * (1.0 - p)) / n)
+    return 1.96 * se * 100.0
+
+
+def format_value(value, all_values, n):
     if value is None:
         return "-"
 
@@ -25,6 +36,9 @@ def format_value(value, all_values):
     second_best = sorted_values[1] if len(sorted_values) > 1 else -1.0
 
     formatted = f"{value:.2f}"
+    ci95 = compute_ci95(value, n)
+    if ci95 is not None:
+        formatted = f"{formatted} $\\pm$ {ci95:.2f}"
 
     if value == best:
         return f"\\textbf{{{formatted}}}"
@@ -70,6 +84,15 @@ def main():
         r"Portability ($\uparrow$)",
     ]
 
+    # Sample sizes for 95% confidence interval calculation.
+    metric_sample_sizes = {
+        r"Reliability ($\uparrow$)": 1200,
+        r"Generality Avg. ($\uparrow$)": 3600,
+        r"Audio Locality (Avg.) ($\uparrow$)": 4500,
+        r"Text Locality ($\uparrow$)": 1200,
+        r"Portability ($\uparrow$)": 1200,
+    }
+
     with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.reader(f)
         rows = list(reader)
@@ -105,7 +128,7 @@ def main():
     print(r"\begin{table*}[ht]")
     print(r"\centering")
     print(
-        r"\caption{The four metrics (\%) of the editing methods on the three models. Avg. indicates the average performance across all types of the corresponding metric. The best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. {\color{red} Put New Values}}"
+        r"\caption{The four metrics (\%) of the editing methods on the three models. Avg. indicates the average performance across all types of the corresponding metric. Each value is reported as mean $\pm$ 95\% confidence interval. The best and second-best results are highlighted in \textbf{bold} and \underline{underlined}, respectively. {\color{red} Put New Values}}"
     )
     print(r"\label{tab:single_main}")
     print("")
@@ -155,7 +178,9 @@ def main():
 
             for method in methods_order:
                 val = current_model_data.get(method, {}).get(metric)
-                formatted = format_value(val, values_for_ranking)
+                formatted = format_value(
+                    val, values_for_ranking, metric_sample_sizes.get(metric)
+                )
                 latex_cells.append(formatted)
 
             print(" & ".join(latex_cells) + r" \\")

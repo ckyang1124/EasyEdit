@@ -25,3 +25,10 @@ wandb
 .env
 .DS_Store
 tmp.txt
+UnKE/
+WISE/
+model_outputs/evaluated_results_sequential_af3_unke.json
+model_outputs/evaluated_results_sequential_af3_wise.json
+single.txt
+unke.txt
+model_outputs/tmp.txt

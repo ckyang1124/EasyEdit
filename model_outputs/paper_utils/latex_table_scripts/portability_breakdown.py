@@ -5,7 +5,7 @@ import os
 
 def get_value(cell):
     if cell.strip() == "" or cell.strip() == "#DIV/0!":
-        return "0.00"  # Default for empty or error in this context usually implies N/A or 0. Template shows 0.00 for WISE.
+        return "0.00"
     try:
         f = float(cell.strip())
         return f"{f:.2f}"
@@ -14,179 +14,202 @@ def get_value(cell):
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python portability_breakdown.py <attribute>")
-        sys.exit(1)
-
-    attribute = sys.argv[1].lower()
-
-    # Configuration for attributes
-    # name: (start_index, end_index) 0-based, inclusive
-    # Indices based on analysis of the CSV
-    # Animal: 2-9
-    # Emotion: 10-13
-    # Gender: 14-18
-    # Language: 19-27
-
-    attr_map = {
-        "animal": {"range": (2, 9), "label": "Animal Sound", "tab_label": "animal"},
-        "emotion": {"range": (10, 13), "label": "Emotion", "tab_label": "emotion"},
-        "gender": {"range": (14, 18), "label": "Gender", "tab_label": "gender"},
-        "language": {"range": (19, 27), "label": "Language", "tab_label": "language"},
-    }
-
-    if attribute not in attr_map:
-        print(
-            f"Unknown attribute: {attribute}. Supported: animal, emotion, gender, language"
-        )
-        sys.exit(1)
-
-    config = attr_map[attribute]
-    col_start, col_end = config["range"]
-    num_data_cols = col_end - col_start + 1
-
-    # Path to csv
     script_dir = os.path.dirname(os.path.abspath(__file__))
     csv_path = os.path.join(script_dir, "../csvs/portability_breakdown.csv")
 
     models_to_process = ["DeSTA2.5", "Qwen2-Audio", "Audio Flamingo 3"]
     model_labels = {
-        "DeSTA2.5": "DeSTA2.5-Audio",
-        "Qwen2-Audio": "Qwen2-Audio",
-        "Audio Flamingo 3": "Audio Flamingo 3",
+        "DeSTA2.5": "DeSTA",
+        "Qwen2-Audio": "Qwen",
+        "Audio Flamingo 3": "AF",
     }
 
     methods_order = [
-        "FT (LLM)",
-        "FT (Audio)",
+        "LMT",  # "FT (LLM)",
         "KE",
         "MEND",
         "UnKE",
+        "WISE",
         "I-IKE",
         "IE-IKE",
-        "WISE",
+        "PCT",  # "FT (Audio)",
     ]
 
-    data = {}  # Model -> Method -> [values]
-    headers = []
-
+    # Read data
+    raw_data = []
     try:
         with open(csv_path, "r", encoding="utf-8") as f:
             reader = csv.reader(f)
-            rows = list(reader)
-
-            # Row 2 contains the headers for attributes
-            header_row = rows[1]
-            headers = [h.strip() for h in header_row[col_start : col_end + 1]]
-
-            # Data starts from row 2 (index 2)
-            current_model = None
-
-            for i in range(2, len(rows)):
-                row = rows[i]
-                if not row or len(row) < 2:
-                    continue
-
-                model_name = row[0].strip()
-                method_name = row[1].strip()
-
-                if model_name:
-                    current_model = model_name
-
-                if current_model not in data:
-                    data[current_model] = {}
-
-                # Extract values
-                row_values = []
-                for j in range(col_start, col_end + 1):
-                    if j < len(row):
-                        row_values.append(get_value(row[j]))
-                    else:
-                        row_values.append("0.00")
-
-                data[current_model][method_name] = row_values
-
+            raw_data = list(reader)
     except FileNotFoundError:
         print(f"Error: CSV file not found at {csv_path}")
         sys.exit(1)
 
-    # Generate LaTeX
-    print(r"\begin{table}")
-    print(r"\centering")
-    print(
-        f"\\caption{{Breakdown of portability performance across different concept categories for the \\textit{{{config['label']}}} attribute. (\\%)}}"
-    )
-    print(f"\\label{{tab:port_{config['tab_label']}}}")
-    print("")
-    print(r"\resizebox{\textwidth}{!}{%")
+    # Parse rows into a dictionary mapping model -> method -> { col_idx: value }
+    data = {}
+    current_model = None
 
-    # Build tabular format
-    # cc|cccc...
-    col_def = "cc|" + "c" * num_data_cols
-    print(f"\\begin{{tabular}}{{{col_def}}}")
-    print(r"\toprule")
-
-    # Build header row
-    header_str = r"\textbf{Model} & \textbf{Method}"
-    for h in headers:
-        header_str += f" & \\textbf{{{h}}}"
-    header_str += r" \\ \midrule"
-    print(header_str)
-    print("")
-
-    for m_idx, model in enumerate(models_to_process):
-        if model not in data:
+    for i in range(2, len(raw_data)):
+        row = raw_data[i]
+        if not row or len(row) < 2:
             continue
 
-        model_disp = model_labels.get(model, model)
+        model_name = row[0].strip()
+        method_name = row[1].strip()
 
-        # Start multirow
+        if method_name == "FT (LLM)":
+            method_name = "LMT"
+        elif method_name == "FT (Audio)":
+            method_name = "PCT"
+
+        if model_name:
+            current_model = model_name
+
+        if current_model not in data:
+            data[current_model] = {}
+
+        data[current_model][method_name] = {}
+        for j in range(2, len(row)):
+            data[current_model][method_name][j] = get_value(row[j])
+
+    categories = [
+        {
+            "label": "Socio-Cultural Context",
+            "tab_label": "socio_cultural",
+            "columns": [
+                (14, "History (Speaker)"),
+                (15, "Celebrity"),
+                (16, "Cloth"),
+                (17, "Title"),
+                (20, "City"),
+                (21, "Dish"),
+                (22, "History (Linguistic)"),
+                (24, "Literary"),
+                (25, "Official Language"),
+            ],
+        },
+        {
+            "label": "Behavioral \\& Expressive States",
+            "tab_label": "behavioral",
+            "columns": [
+                (10, "Descriptive Sentence"),
+                (11, "Facial Expression"),
+                (12, "Scenario"),
+                (13, "Social Interaction"),
+                (18, "Vocal"),
+                (2, "Behavior"),
+                (9, "Vocalization"),
+            ],
+        },
+        {
+            "label": "Inherent \\& Biological Attributes",
+            "tab_label": "inherent",
+            "columns": [
+                (4, "Diet"),
+                (5, "Family"),
+                (6, "Locomotion"),
+                (7, "Physical"),
+                (8, "Reproduction"),
+                (23, "Language Family"),
+            ],
+        },
+        {
+            "label": "Associated Artifacts \\& Systems",
+            "tab_label": "artifacts",
+            "columns": [
+                (19, "ISO"),
+                (26, "Test"),
+                (27, "Translation"),
+                (3, "Care Item"),
+            ],
+        },
+    ]
+
+    # Validate columns
+    headers = raw_data[1] if len(raw_data) > 1 else []
+    for cat in categories:
+        for col_idx, expected_name in cat["columns"]:
+            actual_name = headers[col_idx].strip() if col_idx < len(headers) else ""
+            # Handle cases like "History (Speaker)" where CSV only has "History"
+            expected_base = expected_name.split(" (")[0].lower()
+            if actual_name.lower() != expected_base:
+                print(
+                    f"Error: Column mismatch at index {col_idx}. Expected '{expected_base}' but found '{actual_name}'.",
+                    file=sys.stderr,
+                )
+                sys.exit(1)
+
+    is_first = True
+    for cat in categories:
+        if not is_first:
+            print("-" * 80)
+        is_first = False
+
+        num_data_cols = len(cat["columns"])
+
+        print(r"\begin{table*}")
+        print(r"\centering")
         print(
-            f"\\multirow[c]{{11.5}}{{*}}{{\\rotatebox[origin=c]{{90}}{{\\textbf{{{model_disp}}}}}}}"
+            f"\\caption{{Breakdown of portability performance across different reasoning concepts for the \\textit{{{cat['label']}}} category. (\\%)}}"
         )
+        print(f"\\label{{tab:port_{cat['tab_label']}}}")
+        print("")
+        print(r"\resizebox{\textwidth}{!}{%")
+
+        col_def = "cc|" + "c" * num_data_cols
+        print(f"\\begin{{tabular}}{{{col_def}}}")
+        print(r"\toprule")
+
+        header_str = r"\textbf{Model} & \textbf{Method}"
+        for col_idx, col_name in cat["columns"]:
+            header_str += f" & \\textbf{{{col_name}}}"
+        header_str += r" \\ \midrule"
+        print(header_str)
         print("")
 
-        for idx, method in enumerate(methods_order):
-            if method not in data[model]:
-                vals = ["0.00"] * num_data_cols
-            else:
-                vals = data[model][method]
+        for m_idx, model in enumerate(models_to_process):
+            if model not in data:
+                continue
 
-            # Format method label
-            method_label = f"\\textbf{{{method}}}"
-            if "FT (LLM)" == method:
-                method_label = r"\textbf{\makecell{FT \\ (LLM)}}"
-            elif "FT (Audio)" == method:
-                method_label = r"\textbf{\makecell{FT \\ (Audio)}}"
-
-            # The template had FT (Audio) for the first one (FT LLM).
-            # I will output the CORRECT label FT (LLM) as extracted from CSV logic
-            # but formatted nicely like the template.
-
-            row_str = f" & {method_label}"
-            for v in vals:
-                row_str += f" & {v}"
-            row_str += " \\\\"
-
-            print(row_str, end="")
-
-            if idx < len(methods_order) - 1:
-                print(r" \cmidrule{2-" + str(2 + num_data_cols) + "} ")
-            else:
-                print("")  # End of row
-
-        if m_idx < len(models_to_process) - 1:
-            print(r"\midrule")
+            model_disp = model_labels.get(model, model)
+            print(f"\\multirow[c]{{11.5}}{{*}}{{\\textbf{{{model_disp}}}}}")
             print("")
-            print("")
-        else:
-            pass
 
-    print(r" \bottomrule")
-    print(r"\end{tabular}%")
-    print("}")
-    print("")
-    print(r"\end{table}")
+            for idx, method in enumerate(methods_order):
+                vals = []
+                for col_idx, _ in cat["columns"]:
+                    if method in data[model] and col_idx in data[model][method]:
+                        vals.append(data[model][method][col_idx])
+                    else:
+                        vals.append("0.00")
+
+                method_label = f"\\textbf{{{method}}}"
+                if "FT (LLM)" == method:
+                    method_label = r"\textbf{\makecell{FT \\ (LLM)}}"
+                elif "FT (Audio)" == method:
+                    method_label = r"\textbf{\makecell{FT \\ (Audio)}}"
+
+                row_str = f" & {method_label}"
+                for v in vals:
+                    row_str += f" & {v}"
+                row_str += " \\\\"
+
+                print(row_str, end="")
+                if idx < len(methods_order) - 1:
+                    print(r" \cmidrule{2-" + str(2 + num_data_cols) + "} ")
+                else:
+                    print("")
+
+            if m_idx < len(models_to_process) - 1:
+                print(r"\midrule")
+                print("")
+                print("")
+
+        print(r" \bottomrule")
+        print(r"\end{tabular}%")
+        print("}")
+        print("")
+        print(r"\end{table*}")
 
 
 if __name__ == "__main__":

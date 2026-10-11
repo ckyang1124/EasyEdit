@@ -140,34 +140,34 @@ def prepare_series(method_data):
 # ==========================================
 # 1. Legend Order
 method_legend_order = [
-    "FT (LLM)",
+    "LMT",  # "FT(LLM)",
     "MEND",
     "KE",
     "UnKE",
     "WISE",
     "I-IKE",
     "IE-IKE",
-    "FT (Audio)",
+    "PCT",  # "FT (Audio)",
 ]
 
 # 2. Draw Order (the order lines are plotted; later items appear on top)
 method_draw_order = [
-    "FT (LLM)",
+    "LMT",  # "FT(LLM)",
     "UnKE",
     "WISE",
     "I-IKE",
     "IE-IKE",
     "MEND",
     "KE",
-    "FT (Audio)",
+    "PCT",  # "FT (Audio)",
 ]
 
 # 3. Method Styles (Colors, Markers, Linestyles)
 METHOD_STYLES = {
-    "FT (LLM)": {"color": "#aec7e8", "marker": "o", "linestyle": "-"},
+    "LMT": {"color": "#aec7e8", "marker": "o", "linestyle": "-"},
     "KE": {"color": "#ff7f0e", "marker": "s", "linestyle": "-"},
     "I-IKE": {"color": "#ffbb78", "marker": "D", "linestyle": "-"},
-    "FT (Audio)": {"color": "#2ca02c", "marker": "^", "linestyle": "-"},
+    "PCT": {"color": "#2ca02c", "marker": "^", "linestyle": "-"},
     "WISE": {"color": "#98df8a", "marker": "v", "linestyle": "-"},
     "MEND": {"color": "#d62728", "marker": "P", "linestyle": "-"},
     "IE-IKE": {"color": "#ff9896", "marker": "X", "linestyle": "-"},
@@ -324,6 +324,11 @@ for i in range(2, len(df)):
     method_val = row[1]
     if not pd.isna(method_val) and str(method_val).strip() != "":
         current_method = method_val.strip()
+        if current_method == "FT (LLM)":
+            current_method = "LMT"
+        elif current_method == "FT (Audio)":
+            current_method = "PCT"
+
         if current_method not in full_data[current_model]["methods"]:
             full_data[current_model]["methods"].append(current_method)
 

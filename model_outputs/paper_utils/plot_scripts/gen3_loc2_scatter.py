@@ -8,6 +8,7 @@ from scipy.stats import pearsonr
 
 MODEL_ORDER = ["DeSTA2.5", "Qwen2-Audio", "Audio Flamingo 3"]
 METHOD_ORDER = ["LMT", "KE", "MEND", "UnKE", "WISE", "I-IKE", "IE-IKE", "PCT"]
+IKE_METHODS = ["I-IKE", "IE-IKE"]
 MODEL_DISPLAY_NAME = {
     "DeSTA2.5": "DeSTA",
     "Qwen2-Audio": "Qwen",
@@ -72,6 +73,8 @@ def main():
         "Audio_Loc_Type4",
         "Text_Loc",
         "Port",
+        "HM_Loc_Merge_1",
+        "HM_Loc_Merge_2",
     ]
 
     df["Model"] = df["Model"].ffill()
@@ -136,51 +139,39 @@ def main():
         )
 
     # Regression Line
-    x = df_all["Gen_Type3"]
-    y = df_all["Audio_Loc_Type2"]
-    m, b = np.polyfit(x, y, 1)
-
-    r_val, p_val = pearsonr(x, y)
-    r_squared = r_val**2
-    print(f"Correlation (r): {r_val:.4f}")
-    print(f"R-squared: {r_squared:.4f}")
-    print(f"p-value: {p_val:.4e}")
-
-    sign_b = "+" if b >= 0 else "-"
-
-    if p_val < 0.001:
-        p_str = "< 0.001"
-    else:
-        p_str = f"= {p_val:.3f}"
-
-    stats_text = f"$r = {r_val:.4f}$\n$p {p_str}$"
-    full_text = stats_text
-
-    axis.plot(
-        x,
-        m * x + b,
-        color="red",
-        linestyle="--",
-        linewidth=1.5,
-        label="Trend",
-    )
-
-    # Add the equation text inside the plot
-    axis.text(
-        0.19,
-        0.7,
-        full_text,
-        transform=axis.transAxes,
-        fontsize=14,
-        verticalalignment="bottom",
-        bbox=dict(
-            boxstyle="round,pad=0.3", alpha=0.9, facecolor="white", edgecolor="gray"
+    fit_specs = [
+        ("All methods", df_all, "gray", "--"),
+        (
+            "Excl. IKE",
+            df_all[~df_all["Method"].isin(IKE_METHODS)],
+            "red",
+            "-",
         ),
-    )
+    ]
+
+    for name, subset, color, linestyle in fit_specs:
+        x = subset["Gen_Type3"]
+        y = subset["Audio_Loc_Type2"]
+        m, b = np.polyfit(x, y, 1)
+        r_val, p_val = pearsonr(x, y)
+        print(f"[{name}] n={len(subset)}, r={r_val:.4f}, p={p_val:.4e}")
+
+        x_line = np.array([x.min(), x.max()])
+        axis.plot(
+            x_line,
+            m * x_line + b,
+            color=color,
+            linestyle=linestyle,
+            linewidth=1.5,
+            label=f"{name} ($n$={len(subset)}): $r$={r_val:.4f}, $p$={p_val:.4f}",
+            zorder=1,
+        )
+
+    axis.legend(loc="lower left", fontsize=LEGEND_FONTSIZE, frameon=True)
 
     axis.set_xlabel("TA-Gen. (%)", labelpad=8, fontsize=14)
     axis.set_ylabel("Intra-Loc. (%)", labelpad=8, fontsize=14)
-    axis.set_xlim(0, 100)
+    axis.set_xlim(0, 102)
     axis.set_ylim(0, 100)
     axis.tick_params(axis="x", labelsize=14)
     axis.tick_params(axis="y", labelsize=14)
