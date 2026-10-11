@@ -2,6 +2,8 @@ import sys
 import csv
 import os
 
+from single_main_merged_arr import GROUPS
+
 
 def get_value(cell):
     if cell.strip() == "" or cell.strip() == "#DIV/0!":
@@ -23,17 +25,6 @@ def main():
         "Qwen2-Audio": "Qwen",
         "Audio Flamingo 3": "AF",
     }
-
-    methods_order = [
-        "LMT",  # "FT (LLM)",
-        "KE",
-        "MEND",
-        "UnKE",
-        "WISE",
-        "I-IKE",
-        "IE-IKE",
-        "PCT",  # "FT (Audio)",
-    ]
 
     # Read data
     raw_data = []
@@ -147,22 +138,18 @@ def main():
 
         num_data_cols = len(cat["columns"])
 
-        print(r"\begin{table*}")
+        print(r"\begin{table*}[th]")
         print(r"\centering")
-        print(
-            f"\\caption{{Breakdown of portability performance across different reasoning concepts for the \\textit{{{cat['label']}}} category. (\\%)}}"
-        )
-        print(f"\\label{{tab:port_{cat['tab_label']}}}")
-        print("")
         print(r"\resizebox{\textwidth}{!}{%")
 
-        col_def = "cc|" + "c" * num_data_cols
+        num_cols = 2 + num_data_cols
+        col_def = "ll" + "c" * num_data_cols
         print(f"\\begin{{tabular}}{{{col_def}}}")
         print(r"\toprule")
 
-        header_str = r"\textbf{Model} & \textbf{Method}"
+        header_str = r"Locus & Method"
         for col_idx, col_name in cat["columns"]:
-            header_str += f" & \\textbf{{{col_name}}}"
+            header_str += f" & \\makecell{{{col_name.replace(' ', r' \\ ', 1)}}}"
         header_str += r" \\ \midrule"
         print(header_str)
         print("")
@@ -172,43 +159,42 @@ def main():
                 continue
 
             model_disp = model_labels.get(model, model)
-            print(f"\\multirow[c]{{11.5}}{{*}}{{\\textbf{{{model_disp}}}}}")
-            print("")
-
-            for idx, method in enumerate(methods_order):
-                vals = []
-                for col_idx, _ in cat["columns"]:
-                    if method in data[model] and col_idx in data[model][method]:
-                        vals.append(data[model][method][col_idx])
-                    else:
-                        vals.append("0.00")
-
-                method_label = f"\\textbf{{{method}}}"
-                if "FT (LLM)" == method:
-                    method_label = r"\textbf{\makecell{FT \\ (LLM)}}"
-                elif "FT (Audio)" == method:
-                    method_label = r"\textbf{\makecell{FT \\ (Audio)}}"
-
-                row_str = f" & {method_label}"
-                for v in vals:
-                    row_str += f" & {v}"
-                row_str += " \\\\"
-
-                print(row_str, end="")
-                if idx < len(methods_order) - 1:
-                    print(r" \cmidrule{2-" + str(2 + num_data_cols) + "} ")
-                else:
-                    print("")
-
-            if m_idx < len(models_to_process) - 1:
+            if m_idx > 0:
                 print(r"\midrule")
-                print("")
-                print("")
+            print(f"\\multicolumn{{{num_cols}}}{{l}}{{\\textit{{{model_disp}}}}} \\\\")
+
+            for g_idx, (locus, methods) in enumerate(GROUPS):
+                if g_idx > 0:
+                    print(f"\\cmidrule(lr){{1-{num_cols}}}")
+                for idx, method in enumerate(methods):
+                    vals = []
+                    for col_idx, _ in cat["columns"]:
+                        if method in data[model] and col_idx in data[model][method]:
+                            vals.append(data[model][method][col_idx])
+                        else:
+                            vals.append("0.00")
+
+                    if idx == 0 and len(methods) > 1:
+                        locus_label = f"\\multirow{{{len(methods)}}}{{*}}{{{locus}}}"
+                    elif idx == 0:
+                        locus_label = locus
+                    else:
+                        locus_label = ""
+
+                    row_str = f"{locus_label} & {method}"
+                    for v in vals:
+                        row_str += f" & {v}"
+                    row_str += " \\\\"
+                    print(row_str)
 
         print(r" \bottomrule")
         print(r"\end{tabular}%")
         print("}")
         print("")
+        print(
+            f"\\caption{{Breakdown of portability performance across different reasoning concepts for the \\textit{{{cat['label']}}} category. (\\%)}}"
+        )
+        print(f"\\label{{tab:port_{cat['tab_label']}}}")
         print(r"\end{table*}")
 
 
