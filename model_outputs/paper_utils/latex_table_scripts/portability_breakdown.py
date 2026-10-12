@@ -147,9 +147,9 @@ def main():
         print(f"\\begin{{tabular}}{{{col_def}}}")
         print(r"\toprule")
 
-        header_str = r"Locus & Method"
+        header_str = r"\textbf{Locus} & \textbf{Method}"
         for col_idx, col_name in cat["columns"]:
-            header_str += f" & \\makecell{{{col_name.replace(' ', r' \\ ', 1)}}}"
+            header_str += f" & \\textbf{{\\makecell{{{col_name.replace(' ', r' \\ ', 1)}}}}}"
         header_str += r" \\ \midrule"
         print(header_str)
         print("")

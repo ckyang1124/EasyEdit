@@ -3,6 +3,8 @@ import csv
 import os
 import re
 
+from single_main_merged_arr import GROUPS, MODELS
+
 
 def get_value(cell):
     # Extract the number before ' ('
@@ -19,7 +21,12 @@ def main():
         print("Usage: python detailed_seq.py <model_name>")
         sys.exit(1)
 
-    model_name = sys.argv[1]
+    # Accept either the CSV name or the short display name, case-insensitively
+    model_lookup = {}
+    for csv_name, display in MODELS:
+        model_lookup[csv_name.lower()] = csv_name
+        model_lookup[display.lower()] = csv_name
+    model_name = model_lookup.get(sys.argv[1].strip().lower(), sys.argv[1])
 
     # Path to csv
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -36,17 +43,6 @@ def main():
 
     current_model = None
     current_method = None
-
-    methods_order = [
-        "LMT",  # "FT (LLM)",
-        "MEND",
-        "KE",
-        "UnKE",
-        "WISE",
-        "IE-IKE",
-        "I-IKE",
-        "PCT",  # "FT (Audio)",
-    ]
 
     try:
         with open(csv_path, "r", encoding="utf-8") as f:
@@ -104,66 +100,67 @@ def main():
         sys.exit(1)
 
     # Generate Latex
-    model_name_mapping = {
-        "DeSTA2.5": "DeSTA",
-        "Qwen2-Audio": "Qwen",
-        "Audio Flamingo 3": "AF",
+    model_name_mapping = dict(MODELS)
+    if model_name not in model_name_mapping:
+        raise ValueError(f"Unknown model name: {model_name}")
+    label_names = {
+        "DeSTA2.5": "desta",
+        "Qwen2-Audio": "qwen2",
+        "Audio Flamingo 3": "af3",
     }
-    print(r"\begin{table*}[ht]")
+    num_cols = 8
+
+    print(r"\begin{table*}[th]")
     print(r"\centering")
+    print(r"\resizebox{0.9\textwidth}{!}{%")
+    print(r"\setlength{\tabcolsep}{3pt}")
+    print(r"    \begin{tabularx}{\textwidth}{llcYYYYY}")
+    print(r"    \toprule")
+    # Two header rows: single-line headers span both, the two-line ones are split
+    print(
+        r"    \multirow{2}{*}{\textbf{Locus}} & \multirow{2}{*}{\textbf{Method}} & \textbf{Evaluation} "
+        r"& \multirow{2}{*}{\textbf{Reliability}} & \multirow{2}{*}{\textbf{Generality}} "
+        r"& \textbf{Audio} & \textbf{Text} & \multirow{2}{*}{\textbf{Portability}} \\"
+    )
+    print(r"     & & \textbf{Offset} & & & \textbf{Locality} & \textbf{Locality} & \\ \midrule")
+
+    # Only print the methods that have data, grouped by locus
+    groups_to_print = []
+    for locus, methods in GROUPS:
+        present = [m for m in methods if m in data]
+        if present:
+            groups_to_print.append((locus, present))
+
+    for g_idx, (locus, methods) in enumerate(groups_to_print):
+        if g_idx > 0:
+            print(rf"    \cmidrule(lr){{1-{num_cols}}}")
+
+        locus_rows = sum(len(data[m]) for m in methods)
+        for m_idx, method in enumerate(methods):
+            if m_idx > 0:
+                print(rf"    \cmidrule(lr){{2-{num_cols}}}")
+
+            gaps = sorted(data[method].keys())
+            for idx, gap in enumerate(gaps):
+                vals = data[method][gap]
+                first = (
+                    rf"\multirow{{{locus_rows}}}{{*}}{{{locus}}}"
+                    if m_idx == 0 and idx == 0
+                    else ""
+                )
+                second = rf"\multirow{{{len(gaps)}}}{{*}}{{{method}}}" if idx == 0 else ""
+                print(
+                    f"    {first} & {second} & {gap} & {vals['reliablity']} & {vals['generality']} "
+                    f"& {vals['audio_locality']} & {vals['text_locality']} & {vals['portability']} \\\\"
+                )
+
+    print(r"    \bottomrule")
+    print(r"    \end{tabularx}%")
+    print(r"}")
     print(
         f"\\caption{{Original result of the four metrics of different editing methods on {model_name_mapping[model_name]} under sequential editing. For generality and audio locality, we present the averaged results. (\\%)}}"
     )
-    if model_name == "DeSTA2.5":
-        print(r"\label{tab:desta_detailed_seq}")
-    elif model_name == "Qwen2-Audio":
-        print(r"\label{tab:qwen2_detailed_seq}")
-    elif model_name == "Audio Flamingo 3":
-        print(r"\label{tab:af3_detailed_seq}")
-    else:
-        raise ValueError(f"Unknown model name: {model_name}")
-    print(r"\resizebox{0.9\textwidth}{!}{%")
-    print(r"\setlength{\tabcolsep}{3pt}")
-    print(r"    \begin{tabularx}{\textwidth}{Yc|Y|Y|Y|Y|Y}")
-    print(r"    \toprule")
-    print(
-        r"    \textbf{Method} & \textbf{Gap} & \textbf{Reliability} & \textbf{Generality} & \textbf{Audio Locality} & \textbf{Text Locality} & \textbf{Portability} \\ \midrule"
-    )
-
-    # Count how many methods we are printing to know when to put bottomrule
-    methods_to_print = [m for m in methods_order if m in data]
-
-    for i, method in enumerate(methods_to_print):
-        method_label = method
-        if "FT (LLM)" in method:
-            method_label = r"\makecell{FT\\(LLM)}"
-        elif "FT (Audio)" in method:
-            method_label = r"\makecell{FT\\(Audio)}"
-
-        gaps = sorted(data[method].keys())
-        num_rows = len(gaps)
-
-        print(
-            f"    \\multirow{{{num_rows}}}{{*}}{{\\textbf{{{method_label}}}}} ", end=""
-        )
-
-        for idx, gap in enumerate(gaps):
-            vals = data[method][gap]
-            prefix = "& " if idx == 0 else "     & "
-            content = f"{gap} & {vals['reliablity']} & {vals['generality']} & {vals['audio_locality']} & {vals['text_locality']} & {vals['portability']} \\\\"
-
-            if idx < num_rows - 1:
-                content += " %\\cmidrule{2-7} "
-            else:
-                if i < len(methods_to_print) - 1:
-                    content += " \\midrule"
-                else:
-                    content += " \\bottomrule"
-
-            print(f"{prefix}{content}")
-
-    print(r"    \end{tabularx}%")
-    print(r"}")
+    print(f"\\label{{tab:{label_names[model_name]}_detailed_seq}}")
     print(r"\end{table*}")
 
 

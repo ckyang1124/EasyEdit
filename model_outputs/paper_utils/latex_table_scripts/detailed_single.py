@@ -119,15 +119,18 @@ def main():
     print(r"    \begin{tabular}{lll" + "c" * len(value_cols) + "}")
     print(r"    \toprule")
     print(
-        r"    \multirow{2.5}{*}{Locus} & \multirow{2.5}{*}{Method} & \multirow{2.5}{*}{Category} "
-        r"& \multirow{2.5}{*}{\footnotesize Reliability} "
-        r"& \multicolumn{4}{c}{Generality} & \multicolumn{5}{c}{Audio Locality} "
-        r"& \multirow{2.5}{*}{\shortstack[c]{\footnotesize Text\\Locality}} "
-        r"& \multirow{2.5}{*}{\footnotesize Portability} "
-        r"& \multirow{2.5}{*}{\shortstack[c]{\footnotesize Edit\\Score}} \\"
+        r"    \multirow{2.5}{*}{\textbf{Locus}} & \multirow{2.5}{*}{\textbf{Method}} & \multirow{2.5}{*}{\textbf{Category}} "
+        r"& \multirow{2.5}{*}{\textbf{\footnotesize Reliability}} "
+        r"& \multicolumn{4}{c}{\textbf{Generality}} & \multicolumn{5}{c}{\textbf{Audio Locality}} "
+        r"& \multirow{2.5}{*}{\textbf{\shortstack[c]{\footnotesize Text\\Locality}}} "
+        r"& \multirow{2.5}{*}{\textbf{\footnotesize Portability}} "
+        r"& \multirow{2.5}{*}{\textbf{\shortstack[c]{\footnotesize Edit\\Score}}} \\"
     )
     print(r"    \cmidrule(lr){5-8}\cmidrule(lr){9-13}")
-    print(r"     & & & & T & A & TA & Avg. & Inter & Intra & Tgt & Cap & Avg. & & & \\")
+    print(
+        r"     & & & & \textbf{T} & \textbf{A} & \textbf{TA} & \textbf{Avg.} "
+        r"& \textbf{Inter} & \textbf{Intra} & \textbf{Tgt} & \textbf{Cap} & \textbf{Avg.} & & & \\"
+    )
     print(r"    \midrule")
 
     for g_idx, (locus, methods) in enumerate(GROUPS):
