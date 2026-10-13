@@ -116,6 +116,12 @@ def main():
         },
     ]
 
+    # Header names shown in the table when they differ from the CSV column names
+    display_names = {
+        "Vocalization": "Vocal (Bioacoustic)",
+        "Vocal": "Vocal (Speaker)",
+    }
+
     # Validate columns
     headers = raw_data[1] if len(raw_data) > 1 else []
     for cat in categories:
@@ -149,6 +155,8 @@ def main():
 
         header_str = r"\textbf{Locus} & \textbf{Method}"
         for col_idx, col_name in cat["columns"]:
+            # Rename only when printing, after the CSV column check above
+            col_name = display_names.get(col_name, col_name)
             header_str += f" & \\textbf{{\\makecell{{{col_name.replace(' ', r' \\ ', 1)}}}}}"
         header_str += r" \\ \midrule"
         print(header_str)
@@ -192,7 +200,7 @@ def main():
         print("}")
         print("")
         print(
-            f"\\caption{{Breakdown of portability performance across different reasoning concepts for the \\textit{{{cat['label']}}} category. (\\%)}}"
+            f"\\caption{{Breakdown of portability performance across different knowledge categories for the \\textit{{{cat['label']}}} category. (\\%)}}"
         )
         print(f"\\label{{tab:port_{cat['tab_label']}}}")
         print(r"\end{table*}")
