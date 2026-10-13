@@ -253,10 +253,13 @@ def get_entanglement_types(entanglement_map):
     )
 
 
-def build_points(audio_loc_type2_map, entanglement_map, entanglement_types):
+def build_points(x_maps_by_type, entanglement_map, entanglement_types):
+    """x is the audio locality score of the same type as each entanglement type."""
     points = []
-    for (model_name, method_name), x_value in audio_loc_type2_map.items():
-        for ent_type in entanglement_types:
+    for ent_type in entanglement_types:
+        for (model_name, method_name), x_value in x_maps_by_type.get(
+            ent_type, {}
+        ).items():
             pair = (model_name, method_name, ent_type)
             if pair not in entanglement_map:
                 continue
@@ -532,7 +535,12 @@ def main():
     entanglement_types = get_entanglement_types(entanglement_map)
     print_raw_metrics_table(audio_loc_metrics_map, entanglement_map, entanglement_types)
 
-    points = build_points(audio_loc_type2_map, entanglement_map, entanglement_types)
+    x_maps_by_type = {
+        "Type 1 Entanglement": audio_loc_type1_map,
+        "Type 2 Entanglement": audio_loc_type2_map,
+        "Type 4 Entanglement": audio_loc_type4_map,
+    }
+    points = build_points(x_maps_by_type, entanglement_map, entanglement_types)
     render_scatter(points, args.output, entanglement_types, annotate=args.annotate)
 
     print(f"Loaded Audio Loc. Type 1 pairs: {len(audio_loc_type1_map)}")
