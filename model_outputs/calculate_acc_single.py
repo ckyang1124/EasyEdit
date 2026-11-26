@@ -13,6 +13,37 @@ def parse_model_and_category_from_filename(filename: str):
     return model[0], category[0]
 
 
+def portability_is_correct(port_eval: dict, track: str):
+    """Whether one portability item is correct; None if it was skipped.
+
+    When the model answers with an option letter, the letter is compared with
+    the ground-truth option; otherwise the stored judge result is used.
+    """
+    evaluation = port_eval["evaluations"][0]
+    if evaluation["skipped"]:
+        return None
+
+    model_response = evaluation["model_response"].lower()
+    ground_truth = evaluation["ground_truth"]
+    question = evaluation["question"]
+    if model_response in ["a", "b", "c", "d"]:
+        all_options = question.split("Options:")[-1].strip().split("\n")
+        assert len(all_options) == (
+            4 if track != "Gender" else 2
+        ), f"Unexpected number of options in question: {question}\nOptions: {all_options}"
+
+        gt_index = (
+            all_options.index(ground_truth) if ground_truth in all_options else None
+        )
+        if gt_index is None:
+            raise ValueError(
+                f"Ground truth '{ground_truth}' not found in options: {all_options}"
+            )
+        return model_response == chr(ord("a") + gt_index)
+
+    return bool(evaluation["correct"])
+
+
 def calculate_accuracy(input_file: str, require_pre_edit_correctness: bool = False):
 
     track = input_file.split("/")[-1].split(".json")[0]
@@ -130,34 +161,12 @@ def calculate_accuracy(input_file: str, require_pre_edit_correctness: bool = Fal
                     acc["gen"][j]["acc"] += 1
 
         # Portability
-        port_eval = item["portability_evaluation"]
-        if port_eval["evaluations"][0]["skipped"]:
+        port_correct = portability_is_correct(item["portability_evaluation"], track)
+        if port_correct is None:
             acc["port"]["skipped"] += 1
         else:
             acc["port"]["total"] += 1
-            model_response = port_eval["evaluations"][0]["model_response"].lower()
-            ground_truth = port_eval["evaluations"][0]["ground_truth"]
-            question = port_eval["evaluations"][0]["question"]
-            if model_response in ["a", "b", "c", "d"]:
-                all_options = question.split("Options:")[-1].strip().split("\n")
-                assert len(all_options) == (
-                    4 if track != "Gender" else 2
-                ), f"Unexpected number of options in question: {question}\nOptions: {all_options}"
-
-                gt_index = (
-                    all_options.index(ground_truth)
-                    if ground_truth in all_options
-                    else None
-                )
-                if gt_index is None:
-                    raise ValueError(
-                        f"Ground truth '{ground_truth}' not found in options: {all_options}"
-                    )
-
-                if model_response == chr(ord("a") + gt_index):
-                    acc["port"]["acc"] += 1
-
-            elif port_eval["evaluations"][0]["correct"]:
+            if port_correct:
                 acc["port"]["acc"] += 1
 
         # Locality - Audio

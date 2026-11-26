@@ -4,6 +4,8 @@ import re
 from collections import defaultdict
 import os
 
+from calculate_acc_single import portability_is_correct
+
 track = None
 
 
@@ -93,14 +95,17 @@ def process(input_file: str, classification_dir: str, print_details: bool):
             if "portability_question" in item
             else item["portability_audio"]["question"]
         )
+        # Same correctness rule as calculate_acc_single.py (skipped items excluded)
+        is_correct = portability_is_correct(
+            item["portability_evaluation"],
+            os.path.basename(input_file).split(".json")[0],
+        )
+        if is_correct is None:
+            continue
         question_type = classifier.get_question_type(full_question)
         results[question_type]["total"] += 1
-        if item["portability_evaluation"]["accuracy"] == 1.0:
+        if is_correct:
             results[question_type]["correct"] += 1
-        elif item["portability_evaluation"]["accuracy"] != 0.0:
-            raise ValueError(
-                f"Unexpected accuracy value: {item['portability_evaluation']['accuracy']}"
-            )
 
     if print_details:
         print(f"Analysis results for {input_file}:\n")
