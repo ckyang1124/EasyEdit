@@ -1,0 +1,25 @@
+      model method     attr   n  n_entangled  ent_rate   auc  reliable  ci_low  ci_high     p
+   DeSTA2.5    LMT   Animal 300          265    88.333 0.535      True   0.436    0.631 0.518
+   DeSTA2.5    LMT  Emotion 300          270    90.000 0.480      True   0.382    0.579 0.731
+   DeSTA2.5    LMT Language 300          207    69.000 0.524      True   0.451    0.594 0.514
+   DeSTA2.5    LMT      ALL 900          742    82.444 0.517      True   0.466    0.565 0.526
+   DeSTA2.5    PCT   Animal 300           67    22.333 0.592      True   0.511    0.674 0.020
+   DeSTA2.5    PCT  Emotion 300           88    29.333 0.703      True   0.634    0.766 0.000
+   DeSTA2.5    PCT Language 300           42    14.000 0.562      True   0.465    0.668 0.198
+   DeSTA2.5    PCT      ALL 900          197    21.889 0.630      True   0.584    0.678 0.000
+Qwen2-Audio    LMT   Animal 300          274    91.333 0.530      True   0.424    0.633 0.624
+Qwen2-Audio    LMT  Emotion 300          276    92.000 0.461      True   0.328    0.592 0.510
+Qwen2-Audio    LMT Language 300          255    85.000 0.461      True   0.379    0.547 0.406
+Qwen2-Audio    LMT      ALL 900          805    89.444 0.481      True   0.425    0.539 0.546
+Qwen2-Audio    PCT   Animal 300            1     0.333 0.783     False   0.732    0.826 0.461
+Qwen2-Audio    PCT  Emotion 300           36    12.000 0.710      True   0.635    0.778 0.000
+Qwen2-Audio    PCT Language 300           29     9.667 0.783      True   0.687    0.867 0.000
+Qwen2-Audio    PCT      ALL 900           66     7.333 0.744      True   0.686    0.799 0.000
+        AF3    LMT   Animal 300           56    18.667 0.455      True   0.377    0.536 0.294
+        AF3    LMT  Emotion 300          123    41.000 0.455      True   0.391    0.520 0.212
+        AF3    LMT Language 300           65    21.667 0.492      True   0.413    0.578 0.847
+        AF3    LMT      ALL 900          244    27.111 0.467      True   0.422    0.509 0.138
+        AF3    PCT   Animal 300            2     0.667 0.601     False   0.416    0.782 0.653
+        AF3    PCT  Emotion 300           28     9.333 0.646      True   0.534    0.749 0.009
+        AF3    PCT Language 300           62    20.667 0.595      True   0.515    0.672 0.023
+        AF3    PCT      ALL 900           92    10.222 0.612      True   0.548    0.674 0.001
