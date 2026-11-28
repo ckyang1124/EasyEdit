@@ -7,9 +7,11 @@ punctuation from both. Files still being written are read up to the last
 complete line.
 
 Example:
-  python string_match_rates.py
+  python string_match_rates.py                 # pooled (ALL) rows only
+  python string_match_rates.py --print_detail  # also per-track rows
 """
 
+import argparse
 import json
 import os
 import string
@@ -51,7 +53,15 @@ def normalize(text: str) -> str:
 
 
 def main() -> None:
-    """Prints per-track and pooled exact-match rates for every finished cell."""
+    """Prints pooled, and optionally per-track, exact-match rates."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--print_detail",
+        action="store_true",
+        help="Also print per-track rows.",
+    )
+    args = parser.parse_args()
+
     header = f"{'model':<15}{'method':<7}{'track':<10}{'n':>5}"
     for key in SWAP_PROBE_KEYS:
         header += f"{SHORT_NAMES[key]:>18}"
@@ -68,7 +78,7 @@ def main() -> None:
                         common.raw_path(model, method, track)
                     )
                     pooled.extend(records)
-                if not records:
+                if not records or (track != "ALL" and not args.print_detail):
                     continue
                 row = f"{model:<15}{method:<7}{track:<10}{len(records):>5}"
                 for key in SWAP_PROBE_KEYS:
