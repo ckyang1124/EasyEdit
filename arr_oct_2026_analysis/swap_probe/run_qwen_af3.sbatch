@@ -8,9 +8,10 @@
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
-#SBATCH --mem=200G
 #SBATCH --time=04:00:00
 #SBATCH --output=logs/slurm-%j.out
+#SBATCH --mail-user=b10902133@csie.ntu.edu.tw
+#SBATCH --mail-type=END,FAIL
 
 cd /work/b10902133/data/lalm-knowledge-editing/EasyEdit/arr_oct_2026_analysis/swap_probe
 ./run_all.sh Qwen > logs/run_Qwen.out 2>&1 &
